@@ -1,0 +1,361 @@
+package com.example.nutrition
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import org.json.JSONArray
+import org.json.JSONObject
+
+class DatabaseHelper(context: Context) :
+    SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+
+    companion object {
+        private const val DATABASE_NAME = "nutrition.db"
+        private const val DATABASE_VERSION = 2
+
+        const val TABLE_FOODS = "foods"
+        const val TABLE_MEAL_RECORDS = "meal_records"
+        const val TABLE_DAILY_GOALS = "daily_goals"
+
+        // v2 完整营养素字段
+        private const val CREATE_FOODS = """
+            CREATE TABLE $TABLE_FOODS (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                foodCode TEXT,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT '其他',
+                edible REAL NOT NULL DEFAULT 100,
+                water REAL NOT NULL DEFAULT 0,
+                energyKCal REAL NOT NULL DEFAULT 0,
+                energyKJ REAL NOT NULL DEFAULT 0,
+                protein REAL NOT NULL DEFAULT 0,
+                fat REAL NOT NULL DEFAULT 0,
+                CHO REAL NOT NULL DEFAULT 0,
+                dietaryFiber REAL NOT NULL DEFAULT 0,
+                cholesterol REAL NOT NULL DEFAULT 0,
+                ash REAL NOT NULL DEFAULT 0,
+                vitaminA REAL NOT NULL DEFAULT 0,
+                carotene REAL NOT NULL DEFAULT 0,
+                retinol REAL NOT NULL DEFAULT 0,
+                thiamin REAL NOT NULL DEFAULT 0,
+                riboflavin REAL NOT NULL DEFAULT 0,
+                niacin REAL NOT NULL DEFAULT 0,
+                vitaminC REAL NOT NULL DEFAULT 0,
+                vitaminE REAL NOT NULL DEFAULT 0,
+                calcium REAL NOT NULL DEFAULT 0,
+                phosphorus REAL NOT NULL DEFAULT 0,
+                potassium REAL NOT NULL DEFAULT 0,
+                sodium REAL NOT NULL DEFAULT 0,
+                magnesium REAL NOT NULL DEFAULT 0,
+                iron REAL NOT NULL DEFAULT 0,
+                zinc REAL NOT NULL DEFAULT 0,
+                selenium REAL NOT NULL DEFAULT 0,
+                copper REAL NOT NULL DEFAULT 0,
+                manganese REAL NOT NULL DEFAULT 0,
+                is_custom INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+            )
+        """
+
+        private const val CREATE_MEAL_RECORDS = """
+            CREATE TABLE $TABLE_MEAL_RECORDS (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                meal_type TEXT NOT NULL,
+                food_id INTEGER,
+                food_name TEXT NOT NULL,
+                amount REAL NOT NULL DEFAULT 0,
+                calories REAL NOT NULL DEFAULT 0,
+                protein REAL NOT NULL DEFAULT 0,
+                fat REAL NOT NULL DEFAULT 0,
+                carbs REAL NOT NULL DEFAULT 0,
+                dietaryFiber REAL NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+                FOREIGN KEY (food_id) REFERENCES $TABLE_FOODS(id) ON DELETE SET NULL
+            )
+        """
+
+        private const val CREATE_DAILY_GOALS = """
+            CREATE TABLE $TABLE_DAILY_GOALS (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL UNIQUE,
+                calories REAL NOT NULL DEFAULT 2000,
+                protein REAL NOT NULL DEFAULT 60,
+                fat REAL NOT NULL DEFAULT 60,
+                carbs REAL NOT NULL DEFAULT 250,
+                dietaryFiber REAL NOT NULL DEFAULT 25,
+                sodium REAL NOT NULL DEFAULT 2000
+            )
+        """
+
+        private const val CREATE_INDEX_DATE =
+            "CREATE INDEX idx_meal_date ON $TABLE_MEAL_RECORDS(date)"
+        private const val CREATE_INDEX_FOOD_CATEGORY =
+            "CREATE INDEX idx_food_category ON $TABLE_FOODS(category)"
+
+        // v2 foods 表中所有营养字段名列表（不含 id, is_custom, created_at）
+        val NUTRIENT_FIELDS = arrayOf(
+            "foodCode", "name", "category", "edible", "water",
+            "energyKCal", "energyKJ", "protein", "fat", "CHO",
+            "dietaryFiber", "cholesterol", "ash",
+            "vitaminA", "carotene", "retinol", "thiamin", "riboflavin",
+            "niacin", "vitaminC", "vitaminE",
+            "calcium", "phosphorus", "potassium", "sodium", "magnesium",
+            "iron", "zinc", "selenium", "copper", "manganese"
+        )
+    }
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(CREATE_FOODS)
+        db.execSQL(CREATE_MEAL_RECORDS)
+        db.execSQL(CREATE_DAILY_GOALS)
+        db.execSQL(CREATE_INDEX_DATE)
+        db.execSQL(CREATE_INDEX_FOOD_CATEGORY)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_MEAL_RECORDS")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_FOODS")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_DAILY_GOALS")
+        onCreate(db)
+    }
+
+    // ==================== Food CRUD ====================
+
+    fun seedFoods(jsonData: String) {
+        val db = writableDatabase
+        val gson = Gson()
+        val type = object : TypeToken<List<Map<String, Any>>>() {}.type
+        val foods: List<Map<String, Any>> = gson.fromJson(jsonData, type)
+
+        db.beginTransaction()
+        try {
+            for (food in foods) {
+                val cv = ContentValues()
+                cv.put("is_custom", 0)
+                for (field in NUTRIENT_FIELDS) {
+                    val value = food[field]
+                    when (value) {
+                        is Number -> cv.put(field, value.toDouble())
+                        is String -> cv.put(field, value)
+                    }
+                }
+                db.insert(TABLE_FOODS, null, cv)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun isFoodsTableEmpty(): Boolean {
+        val db = readableDatabase
+        val cursor = db.rawQuery("SELECT COUNT(*) FROM $TABLE_FOODS", null)
+        cursor.use {
+            it.moveToFirst()
+            return it.getInt(0) == 0
+        }
+    }
+
+    fun searchFoods(keyword: String): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_FOODS WHERE name LIKE ? ORDER BY is_custom, category, name LIMIT 50",
+            arrayOf("%$keyword%")
+        )
+        cursor.use { while (it.moveToNext()) result.put(rowToJson(it)) }
+        return result
+    }
+
+    fun getFoodsByCategory(category: String): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_FOODS WHERE category = ? ORDER BY name",
+            arrayOf(category)
+        )
+        cursor.use { while (it.moveToNext()) result.put(rowToJson(it)) }
+        return result
+    }
+
+    fun getAllFoods(): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_FOODS ORDER BY is_custom, category, name",
+            null
+        )
+        cursor.use { while (it.moveToNext()) result.put(rowToJson(it)) }
+        return result
+    }
+
+    fun addCustomFood(jsonData: String): JSONObject {
+        val db = writableDatabase
+        val obj = JSONObject(jsonData)
+        val cv = ContentValues()
+        cv.put("name", obj.optString("name", ""))
+        cv.put("category", obj.optString("category", "其他"))
+        cv.put("is_custom", 1)
+        // 把 JSON 中所有营养字段写入
+        for (field in NUTRIENT_FIELDS) {
+            if (obj.has(field)) cv.put(field, obj.getDouble(field))
+        }
+        val id = db.insert(TABLE_FOODS, null, cv)
+        return JSONObject().apply {
+            put("id", id)
+            put("success", id > 0)
+        }
+    }
+
+    fun updateFood(id: Long, jsonData: String): Boolean {
+        val db = writableDatabase
+        val obj = JSONObject(jsonData)
+        val cv = ContentValues()
+        if (obj.has("name")) cv.put("name", obj.getString("name"))
+        if (obj.has("category")) cv.put("category", obj.getString("category"))
+        for (field in NUTRIENT_FIELDS) {
+            if (obj.has(field)) cv.put(field, obj.getDouble(field))
+        }
+        return db.update(TABLE_FOODS, cv, "id = ? AND is_custom = 1", arrayOf(id.toString())) > 0
+    }
+
+    fun deleteFood(id: Long): Boolean {
+        val db = writableDatabase
+        return db.delete(TABLE_FOODS, "id = ? AND is_custom = 1", arrayOf(id.toString())) > 0
+    }
+
+    // ==================== Meal Record CRUD ====================
+
+    fun addMealRecord(jsonData: String): JSONObject {
+        val db = writableDatabase
+        val obj = JSONObject(jsonData)
+        val cv = ContentValues().apply {
+            put("date", obj.getString("date"))
+            put("meal_type", obj.getString("mealType"))
+            put("food_id", obj.optLong("foodId", 0))
+            put("food_name", obj.getString("foodName"))
+            put("amount", obj.getDouble("amount"))
+            put("calories", obj.getDouble("calories"))
+            put("protein", obj.getDouble("protein"))
+            put("fat", obj.getDouble("fat"))
+            put("carbs", obj.getDouble("carbs"))
+            put("dietaryFiber", obj.optDouble("dietaryFiber", 0.0))
+        }
+        val id = db.insert(TABLE_MEAL_RECORDS, null, cv)
+        return JSONObject().apply {
+            put("id", id)
+            put("success", id > 0)
+        }
+    }
+
+    fun getMealsByDate(date: String): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_MEAL_RECORDS WHERE date = ? ORDER BY created_at DESC",
+            arrayOf(date)
+        )
+        cursor.use { while (it.moveToNext()) result.put(rowToJson(it)) }
+        return result
+    }
+
+    fun getDailyStats(date: String): JSONObject {
+        val db = readableDatabase
+        val cursor = db.rawQuery(
+            "SELECT SUM(calories) as totalCalories, SUM(protein) as totalProtein, " +
+            "SUM(fat) as totalFat, SUM(carbs) as totalCarbs, SUM(dietaryFiber) as totalFiber " +
+            "FROM $TABLE_MEAL_RECORDS WHERE date = ?",
+            arrayOf(date)
+        )
+        val stats = JSONObject()
+        cursor.use {
+            if (it.moveToFirst()) {
+                stats.put("totalCalories", it.getDouble(0))
+                stats.put("totalProtein", it.getDouble(1))
+                stats.put("totalFat", it.getDouble(2))
+                stats.put("totalCarbs", it.getDouble(3))
+                stats.put("totalFiber", it.getDouble(4))
+            } else {
+                stats.put("totalCalories", 0.0)
+                stats.put("totalProtein", 0.0)
+                stats.put("totalFat", 0.0)
+                stats.put("totalCarbs", 0.0)
+                stats.put("totalFiber", 0.0)
+            }
+        }
+        stats.put("meals", getMealsByDate(date))
+        return stats
+    }
+
+    fun deleteMealRecord(id: Long): Boolean {
+        val db = writableDatabase
+        return db.delete(TABLE_MEAL_RECORDS, "id = ?", arrayOf(id.toString())) > 0
+    }
+
+    // ==================== Daily Goals CRUD ====================
+
+    fun getDailyGoal(date: String): JSONObject? {
+        val db = readableDatabase
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_DAILY_GOALS WHERE date = ?",
+            arrayOf(date)
+        )
+        cursor.use { if (it.moveToFirst()) return rowToJson(it) }
+        return JSONObject().apply {
+            put("date", date)
+            put("calories", 2000.0)
+            put("protein", 60.0)
+            put("fat", 60.0)
+            put("carbs", 250.0)
+            put("dietaryFiber", 25.0)
+            put("sodium", 2000.0)
+        }
+    }
+
+    fun setDailyGoal(jsonData: String): Boolean {
+        val db = writableDatabase
+        val obj = JSONObject(jsonData)
+        val cv = ContentValues().apply {
+            put("date", obj.getString("date"))
+            put("calories", obj.getDouble("calories"))
+            put("protein", obj.getDouble("protein"))
+            put("fat", obj.getDouble("fat"))
+            put("carbs", obj.getDouble("carbs"))
+            put("dietaryFiber", obj.optDouble("dietaryFiber", 25.0))
+            put("sodium", obj.optDouble("sodium", 2000.0))
+        }
+        return db.insertWithOnConflict(TABLE_DAILY_GOALS, null, cv, SQLiteDatabase.CONFLICT_REPLACE) > 0
+    }
+
+    fun getRecordedDates(): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT DISTINCT date FROM $TABLE_MEAL_RECORDS ORDER BY date DESC LIMIT 90",
+            null
+        )
+        cursor.use { while (it.moveToNext()) result.put(it.getString(0)) }
+        return result
+    }
+
+    // ==================== Helpers ====================
+
+    private fun rowToJson(cursor: android.database.Cursor): JSONObject {
+        val obj = JSONObject()
+        for (i in 0 until cursor.columnCount) {
+            val name = cursor.getColumnName(i)
+            val type = cursor.getType(i)
+            when (type) {
+                android.database.Cursor.FIELD_TYPE_NULL -> obj.put(name, JSONObject.NULL)
+                android.database.Cursor.FIELD_TYPE_INTEGER -> obj.put(name, cursor.getLong(i))
+                android.database.Cursor.FIELD_TYPE_FLOAT -> obj.put(name, cursor.getDouble(i))
+                android.database.Cursor.FIELD_TYPE_STRING -> obj.put(name, cursor.getString(i))
+            }
+        }
+        return obj
+    }
+}

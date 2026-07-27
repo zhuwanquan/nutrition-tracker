@@ -1,0 +1,109 @@
+package com.example.nutrition
+
+import android.util.Log
+import android.webkit.JavascriptInterface
+import org.json.JSONObject
+
+class JsBridge(private val dbHelper: DatabaseHelper) {
+
+    companion object { private const val TAG = "JsBridge" }
+
+    // ==================== 食物库 ====================
+
+    @JavascriptInterface
+    fun seedFoods(jsonData: String): String = try {
+        if (dbHelper.isFoodsTableEmpty()) dbHelper.seedFoods(jsonData)
+        success("seeded")
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun isFoodsEmpty(): String = try {
+        success(mapOf("isEmpty" to dbHelper.isFoodsTableEmpty()))
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun searchFoods(keyword: String): String = try {
+        dbHelper.searchFoods(keyword).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun getFoodsByCategory(category: String): String = try {
+        dbHelper.getFoodsByCategory(category).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun getAllFoods(): String = try {
+        dbHelper.getAllFoods().toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun addCustomFood(jsonData: String): String = try {
+        dbHelper.addCustomFood(jsonData).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun updateFood(id: Long, jsonData: String): String = try {
+        success(mapOf("success" to dbHelper.updateFood(id, jsonData)))
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun deleteFood(id: Long): String = try {
+        success(mapOf("success" to dbHelper.deleteFood(id)))
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 餐食记录 ====================
+
+    @JavascriptInterface
+    fun addMealRecord(jsonData: String): String = try {
+        dbHelper.addMealRecord(jsonData).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun getMealsByDate(date: String): String = try {
+        dbHelper.getMealsByDate(date).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun getDailyStats(date: String): String = try {
+        dbHelper.getDailyStats(date).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun deleteMealRecord(id: Long): String = try {
+        success(mapOf("success" to dbHelper.deleteMealRecord(id)))
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 营养目标 ====================
+
+    @JavascriptInterface
+    fun getDailyGoal(date: String): String = try {
+        dbHelper.getDailyGoal(date)?.toString() ?: "{}"
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun setDailyGoal(jsonData: String): String = try {
+        success(mapOf("success" to dbHelper.setDailyGoal(jsonData)))
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 历史 ====================
+
+    @JavascriptInterface
+    fun getRecordedDates(): String = try {
+        dbHelper.getRecordedDates().toString()
+    } catch (e: Exception) { error(e) }
+
+    fun close() { dbHelper.close() }
+
+    private fun success(data: Any): String = try {
+        when (data) {
+            is Map<*, *> -> JSONObject().apply { data.forEach { (k, v) -> put(k.toString(), v) } }.toString()
+            is String -> JSONObject().put("success", true).put("message", data).toString()
+            else -> JSONObject().put("success", true).put("data", data).toString()
+        }
+    } catch (e: Exception) { """{"success":true}""" }
+
+    private fun error(e: Exception): String {
+        Log.e(TAG, "Bridge error", e)
+        return """{"error":true,"message":"${e.message?.replace("\"", "\\\"")}"}"""
+    }
+}

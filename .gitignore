@@ -1,0 +1,23 @@
+# Android/IDEs
+.gradle/
+.idea/
+*.iml
+local.properties
+
+# Build outputs
+app/build/
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Cache
+*.log
+.claude/

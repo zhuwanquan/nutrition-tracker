@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>营养记录</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ==================== 仪表盘页 ==================== -->
+<section id="page-dashboard" class="page active">
+    <header class="page-header">
+        <h1>🥗 营养记录</h1>
+        <span class="today-date" id="dash-date"></span>
+    </header>
+
+    <!-- 营养环形进度 -->
+    <div class="rings-container" id="rings-container">
+        <div class="ring-item">
+            <svg viewBox="0 0 100 100" class="ring-svg">
+                <circle cx="50" cy="50" r="42" class="ring-bg"/>
+                <circle cx="50" cy="50" r="42" class="ring-fill ring-calories" id="ring-calories"/>
+            </svg>
+            <div class="ring-label">
+                <span class="ring-value" id="val-calories">0</span>
+                <span class="ring-unit">/ <span id="goal-calories">2000</span> kcal</span>
+            </div>
+            <span class="ring-name">热量</span>
+        </div>
+        <div class="ring-item">
+            <svg viewBox="0 0 100 100" class="ring-svg">
+                <circle cx="50" cy="50" r="42" class="ring-bg"/>
+                <circle cx="50" cy="50" r="42" class="ring-fill ring-protein" id="ring-protein"/>
+            </svg>
+            <div class="ring-label">
+                <span class="ring-value" id="val-protein">0</span>
+                <span class="ring-unit">/ <span id="goal-protein">60</span> g</span>
+            </div>
+            <span class="ring-name">蛋白质</span>
+        </div>
+        <div class="ring-item">
+            <svg viewBox="0 0 100 100" class="ring-svg">
+                <circle cx="50" cy="50" r="42" class="ring-bg"/>
+                <circle cx="50" cy="50" r="42" class="ring-fill ring-fat" id="ring-fat"/>
+            </svg>
+            <div class="ring-label">
+                <span class="ring-value" id="val-fat">0</span>
+                <span class="ring-unit">/ <span id="goal-fat">60</span> g</span>
+            </div>
+            <span class="ring-name">脂肪</span>
+        </div>
+        <div class="ring-item">
+            <svg viewBox="0 0 100 100" class="ring-svg">
+                <circle cx="50" cy="50" r="42" class="ring-bg"/>
+                <circle cx="50" cy="50" r="42" class="ring-fill ring-carbs" id="ring-carbs"/>
+            </svg>
+            <div class="ring-label">
+                <span class="ring-value" id="val-carbs">0</span>
+                <span class="ring-unit">/ <span id="goal-carbs">250</span> g</span>
+            </div>
+            <span class="ring-name">碳水</span>
+        </div>
+        <div class="ring-item">
+            <svg viewBox="0 0 100 100" class="ring-svg">
+                <circle cx="50" cy="50" r="42" class="ring-bg"/>
+                <circle cx="50" cy="50" r="42" class="ring-fill ring-fiber" id="ring-fiber"/>
+            </svg>
+            <div class="ring-label">
+                <span class="ring-value" id="val-fiber">0</span>
+                <span class="ring-unit">/ <span id="goal-fiber">25</span> g</span>
+            </div>
+            <span class="ring-name">膳食纤维</span>
+        </div>
+    </div>
+
+    <!-- 今日餐食列表 -->
+    <div class="section-title">今日记录</div>
+    <div class="meal-list" id="today-meals">
+        <div class="empty-state" id="empty-meals">
+            <span class="empty-icon">📝</span>
+            <p>还没有记录，点击下方 + 开始记录</p>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== 添加记录页 ==================== -->
+<section id="page-add" class="page">
+    <header class="page-header">
+        <h1>添加记录</h1>
+    </header>
+
+    <!-- 餐次选择 -->
+    <div class="meal-type-selector">
+        <button class="meal-type-btn active" data-type="breakfast">🌅 早餐</button>
+        <button class="meal-type-btn" data-type="lunch">☀️ 午餐</button>
+        <button class="meal-type-btn" data-type="dinner">🌙 晚餐</button>
+        <button class="meal-type-btn" data-type="snack">🍪 加餐</button>
+    </div>
+
+    <!-- 搜索 -->
+    <div class="search-box">
+        <input type="text" id="food-search" placeholder="🔍 搜索食物..." autocomplete="off">
+    </div>
+
+    <!-- 分类筛选 -->
+    <div class="category-scroll" id="category-filter">
+        <button class="cat-btn active" data-cat="all">全部</button>
+    </div>
+
+    <!-- 食物列表 -->
+    <div class="food-list" id="food-list"></div>
+</section>
+
+<!-- ==================== 食物库页 ==================== -->
+<section id="page-foods" class="page">
+    <header class="page-header">
+        <h1>食物库</h1>
+        <button class="btn-sm" id="btn-add-food">+ 自定义</button>
+    </header>
+
+    <div class="search-box">
+        <input type="text" id="foods-search" placeholder="🔍 搜索食物..." autocomplete="off">
+    </div>
+
+    <div class="category-scroll" id="foods-category-filter">
+        <button class="cat-btn active" data-cat="all">全部</button>
+    </div>
+
+    <div class="food-list" id="foods-list"></div>
+</section>
+
+<!-- ==================== 目标设置页 ==================== -->
+<section id="page-goals" class="page">
+    <header class="page-header">
+        <h1>营养目标</h1>
+    </header>
+
+    <div class="goals-form">
+        <p class="form-desc">设定每日营养摄入目标，用于仪表盘进度计算</p>
+
+        <div class="goal-field">
+            <label>🔥 热量目标 (kcal)</label>
+            <input type="number" id="goal-input-calories" min="500" max="10000" step="50" placeholder="2000">
+        </div>
+        <div class="goal-field">
+            <label>🥩 蛋白质目标 (g)</label>
+            <input type="number" id="goal-input-protein" min="10" max="500" step="1" placeholder="60">
+        </div>
+        <div class="goal-field">
+            <label>🧈 脂肪目标 (g)</label>
+            <input type="number" id="goal-input-fat" min="10" max="500" step="1" placeholder="60">
+        </div>
+        <div class="goal-field">
+            <label>🍚 碳水目标 (g)</label>
+            <input type="number" id="goal-input-carbs" min="50" max="1000" step="5" placeholder="250">
+        </div>
+        <div class="goal-field">
+            <label>🌾 膳食纤维目标 (g)</label>
+            <input type="number" id="goal-input-fiber" min="0" max="200" step="1" placeholder="25">
+        </div>
+        <div class="goal-field">
+            <label>🧂 钠目标 (mg)</label>
+            <input type="number" id="goal-input-sodium" min="0" max="10000" step="50" placeholder="2000">
+        </div>
+
+        <button class="btn-primary btn-block" id="btn-save-goals">保存目标</button>
+        <p class="save-hint" id="save-hint"></p>
+    </div>
+</section>
+
+<!-- ==================== 历史记录页 ==================== -->
+<section id="page-history" class="page">
+    <header class="page-header">
+        <h1>历史记录</h1>
+    </header>
+
+    <div class="date-selector">
+        <button class="date-arrow" id="btn-prev-day">◀</button>
+        <input type="date" id="history-date" class="date-input">
+        <button class="date-arrow" id="btn-next-day">▶</button>
+    </div>
+
+    <!-- 营养统计 -->
+    <div class="history-stats" id="history-stats">
+        <div class="stat-row"><span>热量</span><span id="h-cal">0 kcal</span></div>
+        <div class="stat-row"><span>蛋白质</span><span id="h-pro">0 g</span></div>
+        <div class="stat-row"><span>脂肪</span><span id="h-fat">0 g</span></div>
+        <div class="stat-row"><span>碳水</span><span id="h-carb">0 g</span></div>
+        <div class="stat-row"><span>膳食纤维</span><span id="h-fiber">0 g</span></div>
+    </div>
+
+    <div class="section-title">当日餐食</div>
+    <div class="meal-list" id="history-meals">
+        <div class="empty-state"><p>该日无记录</p></div>
+    </div>
+</section>
+
+<!-- ==================== 底部导航 ==================== -->
+<nav class="bottom-nav" id="bottom-nav">
+    <button class="nav-btn active" data-page="dashboard">
+        <span class="nav-icon">📊</span>
+        <span class="nav-text">仪表盘</span>
+    </button>
+    <button class="nav-btn" data-page="add">
+        <span class="nav-icon nav-add">＋</span>
+        <span class="nav-text">记录</span>
+    </button>
+    <button class="nav-btn" data-page="foods">
+        <span class="nav-icon">📦</span>
+        <span class="nav-text">食物库</span>
+    </button>
+    <button class="nav-btn" data-page="goals">
+        <span class="nav-icon">🎯</span>
+        <span class="nav-text">目标</span>
+    </button>
+    <button class="nav-btn" data-page="history">
+        <span class="nav-icon">📅</span>
+        <span class="nav-text">历史</span>
+    </button>
+</nav>
+
+<!-- ==================== 添加自定义食物弹窗 ==================== -->
+<div class="modal-overlay" id="modal-custom-food">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>添加自定义食物</h3>
+            <button class="modal-close" id="btn-close-modal">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>食物名称</label>
+                <input type="text" id="cf-name" placeholder="如：牛油果">
+            </div>
+            <div class="form-group">
+                <label>分类</label>
+                <select id="cf-category">
+                    <option value="谷类及制品">谷类及制品</option>
+                    <option value="薯类及制品">薯类及制品</option>
+                    <option value="干豆类及制品">干豆类及制品</option>
+                    <option value="蔬菜类及制品">蔬菜类及制品</option>
+                    <option value="水果类及制品">水果类及制品</option>
+                    <option value="坚果种子类">坚果种子类</option>
+                    <option value="畜肉类及制品">畜肉类及制品</option>
+                    <option value="禽肉类及制品">禽肉类及制品</option>
+                    <option value="乳类及制品">乳类及制品</option>
+                    <option value="蛋类及制品">蛋类及制品</option>
+                    <option value="水产类">水产类</option>
+                    <option value="零食速食">零食速食</option>
+                    <option value="饮品">饮品</option>
+                    <option value="油脂类">油脂类</option>
+                    <option value="调味品类">调味品类</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <p class="form-hint">以下数值均为每 100g 含量</p>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>热量 (kcal)</label>
+                    <input type="number" id="cf-calories" step="0.1" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label>蛋白质 (g)</label>
+                    <input type="number" id="cf-protein" step="0.1" placeholder="0">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>脂肪 (g)</label>
+                    <input type="number" id="cf-fat" step="0.1" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label>碳水 (g)</label>
+                    <input type="number" id="cf-carbs" step="0.1" placeholder="0">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>膳食纤维 (g)</label>
+                    <input type="number" id="cf-fiber" step="0.1" placeholder="0">
+                </div>
+                <div class="form-group">
+                </div>
+            </div>
+            <button class="btn-primary btn-block" id="btn-save-custom-food">添加</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 添加餐食记录弹窗 ==================== -->
+<div class="modal-overlay" id="modal-add-meal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>记录饮食</h3>
+            <button class="modal-close" id="btn-close-meal-modal">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="meal-preview">
+                <span class="meal-food-name" id="mp-name"></span>
+                <span class="meal-food-nutri" id="mp-nutri"></span>
+            </div>
+            <div class="form-group">
+                <label>食用量 (克)</label>
+                <input type="number" id="mp-amount" min="1" max="5000" step="1" value="100" placeholder="100">
+            </div>
+            <div class="quick-amounts">
+                <button class="qty-btn" data-amount="50">50g</button>
+                <button class="qty-btn active" data-amount="100">100g</button>
+                <button class="qty-btn" data-amount="150">150g</button>
+                <button class="qty-btn" data-amount="200">200g</button>
+                <button class="qty-btn" data-amount="300">300g</button>
+                <button class="qty-btn" data-amount="500">500g</button>
+            </div>
+            <div class="meal-calc" id="mp-calc">
+                <span>热量: <strong id="mp-cal">0</strong> kcal</span>
+                <span>蛋白质: <strong id="mp-pro">0</strong> g</span>
+                <span>脂肪: <strong id="mp-fat">0</strong> g</span>
+                <span>碳水: <strong id="mp-carb">0</strong> g</span>
+                <span>膳食纤维: <strong id="mp-fiber">0</strong> g</span>
+            </div>
+            <button class="btn-primary btn-block" id="btn-confirm-meal">确认记录</button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 食物营养详情弹窗 ==================== -->
+<div class="modal-overlay" id="modal-food-detail">
+    <div class="modal modal-detail">
+        <div class="modal-header">
+            <h3 id="fd-name">食物名称</h3>
+            <button class="modal-close" id="btn-close-detail-modal">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="fd-meta">
+                <span id="fd-category">分类</span> · 可食部 <span id="fd-edible">100%</span> · 水分 <span id="fd-water">0g</span>
+            </div>
+
+            <div class="nf-table">
+                <div class="nf-title">营养成分表</div>
+                <div class="nf-subtitle">每 100g 含量</div>
+
+                <div class="nf-section">
+                    <div class="nf-section-title">宏量营养素</div>
+                    <div class="nf-row"><span>能量</span><span id="fd-energy">0</span></div>
+                    <div class="nf-row"><span>蛋白质</span><span id="fd-protein">0</span></div>
+                    <div class="nf-row"><span>脂肪</span><span id="fd-fat">0</span></div>
+                    <div class="nf-row"><span>碳水化合物</span><span id="fd-cho">0</span></div>
+                    <div class="nf-row"><span>膳食纤维</span><span id="fd-fiber">0</span></div>
+                    <div class="nf-row"><span>胆固醇</span><span id="fd-cholesterol">0</span></div>
+                </div>
+
+                <div class="nf-section">
+                    <div class="nf-section-title">维生素</div>
+                    <div class="nf-row"><span>维生素A</span><span id="fd-va">0</span></div>
+                    <div class="nf-row"><span>胡萝卜素</span><span id="fd-carotene">0</span></div>
+                    <div class="nf-row"><span>维生素B1</span><span id="fd-vb1">0</span></div>
+                    <div class="nf-row"><span>维生素B2</span><span id="fd-vb2">0</span></div>
+                    <div class="nf-row"><span>烟酸</span><span id="fd-niacin">0</span></div>
+                    <div class="nf-row"><span>维生素C</span><span id="fd-vc">0</span></div>
+                    <div class="nf-row"><span>维生素E</span><span id="fd-ve">0</span></div>
+                </div>
+
+                <div class="nf-section">
+                    <div class="nf-section-title">矿物质</div>
+                    <div class="nf-row"><span>钙</span><span id="fd-ca">0</span></div>
+                    <div class="nf-row"><span>磷</span><span id="fd-p">0</span></div>
+                    <div class="nf-row"><span>钾</span><span id="fd-k">0</span></div>
+                    <div class="nf-row"><span>钠</span><span id="fd-na">0</span></div>
+                    <div class="nf-row"><span>镁</span><span id="fd-mg">0</span></div>
+                    <div class="nf-row"><span>铁</span><span id="fd-fe">0</span></div>
+                    <div class="nf-row"><span>锌</span><span id="fd-zn">0</span></div>
+                    <div class="nf-row"><span>硒</span><span id="fd-se">0</span></div>
+                    <div class="nf-row"><span>铜</span><span id="fd-cu">0</span></div>
+                    <div class="nf-row"><span>锰</span><span id="fd-mn">0</span></div>
+                </div>
+
+                <div class="nf-source">数据来源：中国食物成分表（第6版）</div>
+            </div>
+
+            <button class="btn-primary btn-block" id="btn-add-from-detail" style="margin-top:12px">
+                ➕ 记录这个食物
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- JS -->
+<script src="js/bridge.js"></script>
+<script src="js/foods.js"></script>
+<script src="js/meals.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/goals.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
