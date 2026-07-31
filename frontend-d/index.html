@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>营养师工作站</title><link rel="stylesheet" href="css/style.css"><style>
+.progress-card{background:var(--card);border-radius:var(--radius-sm);padding:12px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,0.04)}.pc-label{font-size:11px;color:var(--text-secondary)}.pc-val{font-size:20px;font-weight:700;color:var(--primary-dark)}.pc-sub{font-size:11px;color:var(--text-secondary)}
+</style></head><body>
+
+<section id="page-clients" class="page active"><header class="page-header"><h1>👥 客户管理</h1><button class="btn-sm" id="btn-report">📄 报告</button></header>
+<div style="display:flex;gap:6px;margin-bottom:12px"><input type="text" id="new-client-name" placeholder="客户姓名" style="flex:1"><button class="btn-primary" id="btn-add-client">+添加</button></div>
+<div id="client-list"></div>
+<div id="client-detail" style="display:none">
+<div class="section-title">📋 客户画像</div><div class="goals-form">
+<div class="form-row"><div class="form-group"><label>年龄</label><input type="number" id="cl-age" min="1" max="120"></div><div class="form-group"><label>性别</label><select id="cl-gender"><option>男</option><option>女</option></select></div></div>
+<div class="form-row"><div class="form-group"><label>身高(cm)</label><input type="number" id="cl-height" min="50" max="300"></div><div class="form-group"><label>体重(kg)</label><input type="number" id="cl-weight" min="20" max="300"></div></div>
+<div class="form-row"><div class="form-group"><label>活动强度</label><select id="cl-activity"><option>久坐</option><option>轻度</option><option>中度</option><option>活跃</option><option>高强度</option></select></div><div class="form-group"><label>健康目标</label><select id="cl-goal"><option>减重</option><option>增肌</option><option>维持体重</option><option>塑形</option></select></div></div>
+<div class="bmr-display"><div class="bmr-row"><span>BMI</span><span id="cl-bmi">--</span></div><div class="bmr-row"><span>BMR</span><span id="cl-bmr">--</span></div><div class="bmr-row"><span>TDEE</span><span id="cl-tdee">--</span></div><div class="bmr-row"><span>推荐热量</span><span id="cl-rec-cal">--</span></div></div>
+<button class="btn-primary btn-block" id="btn-save-profile">💾 保存画像</button></div>
+<div class="section-title">📈 进度概览</div><div id="progress-cards"></div>
+<div class="section-title">📝 膳食记录</div><div id="client-records"></div></div></section>
+
+<nav class="bottom-nav"><button class="nav-btn active" data-page="clients"><span class="nav-icon">👥</span><span class="nav-text">客户</span></button></nav>
+
+<div class="toast" id="toast"></div>
+<script src="js/bridge.js"></script><script src="js/bmr.js"></script><script src="js/validate.js"></script><script src="js/foods.js"></script><script src="js/meals.js"></script><script src="js/stats.js"></script><script src="js/app.js"></script></body></html>

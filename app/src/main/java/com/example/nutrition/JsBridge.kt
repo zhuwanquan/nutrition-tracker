@@ -164,6 +164,23 @@ class JsBridge(private val dbHelper: DatabaseHelper) {
         dbHelper.exportFoodsAsCSV()
     } catch (e: Exception) { error(e) }
 
+    // ==================== 备份恢复 ====================
+
+    @JavascriptInterface
+    fun exportFullBackup(): String = try {
+        dbHelper.exportFullBackup()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun importFullBackup(jsonData: String): String = try {
+        dbHelper.importFullBackup(jsonData).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun checkDataIntegrity(): String = try {
+        dbHelper.checkDataIntegrity().toString()
+    } catch (e: Exception) { error(e) }
+
     fun close() { dbHelper.close() }
 
     private fun success(data: Any): String = try {

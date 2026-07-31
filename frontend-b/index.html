@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>AI智能录入</title><link rel="stylesheet" href="css/style.css"><style>
+.log-hero{text-align:center;padding:20px 16px}.log-hero h2{font-size:20px;margin-bottom:4px}.log-hero p{color:var(--text-secondary);font-size:13px}
+.log-input-area{background:var(--card);border-radius:var(--radius);padding:12px;margin:8px 0;box-shadow:var(--shadow)}.log-input-area textarea{width:100%;border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;font-size:15px;resize:none;outline:none;font-family:inherit;min-height:80px}.log-input-area textarea:focus{border-color:var(--primary)}
+.log-controls{display:flex;gap:8px;align-items:center;margin-top:8px}.log-controls select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;background:var(--card)}
+.parse-status{font-size:12px;color:var(--text-secondary);margin:8px 0;min-height:18px}
+.pending-food-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f9f9f9;border-radius:6px;margin-bottom:4px;font-size:13px}.pf-name{flex:1;font-weight:500}.pf-amount{width:60px;padding:4px 6px;border:1px solid var(--border);border-radius:4px;text-align:center;font-size:13px}.pf-unit{font-size:11px;color:var(--text-secondary)}.pf-cal{font-size:11px;color:var(--calories-color);min-width:55px;text-align:right}
+.today-summary{font-size:12px;color:var(--text-secondary);text-align:center;padding:8px;margin:8px 0;background:#f0f9f0;border-radius:var(--radius-sm)}
+</style></head><body>
+
+<div class="log-hero"><h2>🤖 AI 智能录入</h2><p>打字说出你吃了什么，AI自动拆解记录</p></div>
+
+<div class="today-summary" id="today-summary">今日: 暂无记录</div>
+
+<div class="log-input-area">
+<textarea id="log-input" placeholder="例如：中午吃了一碗牛肉面，一个苹果，一杯牛奶&#10;&#10;或更简单：米饭 炒青菜 红烧肉"></textarea>
+<div class="log-controls">
+<select id="log-meal-type"><option value="breakfast">🌅早餐</option><option value="lunch" selected>☀️午餐</option><option value="dinner">🌙晚餐</option><option value="snack">🍪加餐</option></select>
+<button class="btn-primary" id="btn-parse" style="flex:1">🤖 AI 解析</button>
+<button class="btn-sm" id="btn-log-settings">⚙️</button>
+</div>
+<div class="parse-status" id="parse-status"></div>
+</div>
+
+<div class="section-title">待确认食物</div>
+<div id="pending-foods" style="margin-bottom:8px"><div class="empty-state"><p>输入文字后点击"AI解析"</p></div></div>
+<button class="btn-primary btn-block" id="btn-confirm-all" disabled>✅ 一键确认记录</button>
+
+<div class="section-title" style="margin-top:16px">💡 使用示例</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px">
+<button class="prompt-btn" onclick="document.getElementById('log-input').value='中午吃了一碗米饭，一份红烧肉，一盘炒青菜'">🍚 中式午餐</button>
+<button class="prompt-btn" onclick="document.getElementById('log-input').value='早餐：两个鸡蛋，一杯牛奶，一个馒头'">🥚 中式早餐</button>
+<button class="prompt-btn" onclick="document.getElementById('log-input').value='晚餐：三文鱼刺身100g，一碗味噌汤，半碗米饭'">🍣 日式晚餐</button>
+<button class="prompt-btn" onclick="document.getElementById('log-input').value='下午茶：一块蛋糕，一杯拿铁'">☕ 下午茶</button>
+</div>
+
+<div class="modal-overlay" id="modal-ai-settings"><div class="modal"><div class="modal-header"><h3>⚙️ AI设置</h3><button class="modal-close" id="btn-close-settings">✕</button></div><div class="modal-body">
+<div class="form-group"><label>AI提供商</label><select id="ai-provider"><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option></select></div>
+<div class="form-group"><label>模型</label><input type="text" id="ai-model" placeholder="deepseek-chat"></div>
+<div class="form-group"><label>API Key</label><input type="password" id="ai-apikey" placeholder="sk-..."></div>
+<div style="display:flex;gap:8px"><button class="btn-primary" id="btn-save-ai-settings" style="flex:1">保存</button><button class="btn-sm" id="btn-test-ai">测试连接</button></div>
+</div></div></div>
+
+<div class="toast" id="toast"></div>
+<script src="js/bridge.js"></script><script src="js/bmr.js"></script><script src="js/validate.js"></script><script src="js/foods.js"></script><script src="js/meals.js"></script><script src="js/stats.js"></script><script src="js/goals.js"></script><script src="js/profile.js"></script><script src="js/settings.js"></script><script src="js/app.js"></script></body></html>

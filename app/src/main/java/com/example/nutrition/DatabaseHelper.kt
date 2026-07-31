@@ -611,6 +611,112 @@ class DatabaseHelper(context: Context) :
         }
     }
 
+    // ==================== Backup / Restore ====================
+
+    fun exportFullBackup(): String {
+        val db = readableDatabase
+        val backup = JSONObject()
+
+        // 导出所有表
+        val tables = listOf(TABLE_FOODS, TABLE_MEAL_RECORDS, TABLE_DAILY_GOALS,
+            TABLE_USER_PROFILE, TABLE_CHAT_HISTORY, TABLE_APP_SETTINGS,
+            TABLE_FOOD_RECIPES, TABLE_PORTION_ESTIMATES)
+
+        for (table in tables) {
+            val arr = JSONArray()
+            val cursor = db.rawQuery("SELECT * FROM $table", null)
+            cursor.use { while (it.moveToNext()) arr.put(rowToJson(it)) }
+            backup.put(table, arr)
+        }
+        backup.put("version", DATABASE_VERSION)
+        backup.put("exported_at", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date()))
+        return backup.toString()
+    }
+
+    fun importFullBackup(jsonData: String): JSONObject {
+        val db = writableDatabase
+        val backup = JSONObject(jsonData)
+        var restored = 0
+
+        db.beginTransaction()
+        try {
+            val tables = listOf(TABLE_FOODS, TABLE_MEAL_RECORDS, TABLE_DAILY_GOALS,
+                TABLE_USER_PROFILE, TABLE_CHAT_HISTORY, TABLE_APP_SETTINGS,
+                TABLE_FOOD_RECIPES, TABLE_PORTION_ESTIMATES)
+
+            for (table in tables) {
+                if (!backup.has(table)) continue
+                db.delete(table, null, null)
+                val rows = backup.getJSONArray(table)
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i)
+                    val cv = ContentValues()
+                    val keys = row.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val value = row.get(key)
+                        if (JSONObject.NULL == value) {
+                            cv.putNull(key)
+                        } else if (value is String) {
+                            cv.put(key, value)
+                        } else if (value is Number) {
+                            cv.put(key, value.toDouble())
+                        }
+                    }
+                    db.insert(table, null, cv)
+                    restored++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+
+        return JSONObject().apply {
+            put("restored", restored)
+            put("success", true)
+        }
+    }
+
+    fun checkDataIntegrity(): JSONObject {
+        val db = readableDatabase
+        val result = JSONObject()
+        val issues = JSONArray()
+
+        // 检查各表行数
+        val tables = mapOf(
+            TABLE_FOODS to "食物库",
+            TABLE_MEAL_RECORDS to "餐食记录",
+            TABLE_USER_PROFILE to "用户画像"
+        )
+        for ((table, label) in tables) {
+            val cursor = db.rawQuery("SELECT COUNT(*) FROM $table", null)
+            cursor.use { it.moveToFirst(); result.put("${table}_count", it.getInt(0)) }
+        }
+
+        // 检查 foods 表是否有 name/category 为空
+        val cursor = db.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_FOODS WHERE name IS NULL OR name = '' OR category IS NULL OR category = ''",
+            null
+        )
+        cursor.use {
+            it.moveToFirst()
+            if (it.getInt(0) > 0) issues.put("exists: foods表中有${it.getInt(0)}条记录的name或category为空")
+        }
+
+        // 检查 meal_records 是否有孤儿记录（food_id 指向不存在的食物）
+        val orphanCursor = db.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_MEAL_RECORDS mr LEFT JOIN $TABLE_FOODS f ON mr.food_id = f.id WHERE mr.food_id IS NOT NULL AND f.id IS NULL",
+            null
+        )
+        orphanCursor.use {
+            it.moveToFirst()
+            if (it.getInt(0) > 0) issues.put("exists: 有${it.getInt(0)}条餐食记录的食物已被删除")
+        }
+
+        result.put("issues", issues)
+        result.put("healthy", issues.length() == 0)
+        return result
+    }
+
     fun exportFoodsAsCSV(): String {
         val sb = StringBuilder()
         // Header
