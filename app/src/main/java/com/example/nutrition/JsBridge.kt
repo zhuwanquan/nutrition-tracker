@@ -85,6 +85,47 @@ class JsBridge(private val dbHelper: DatabaseHelper) {
         success(mapOf("success" to dbHelper.setDailyGoal(jsonData)))
     } catch (e: Exception) { error(e) }
 
+    // ==================== 营养目标 ====================
+
+    @JavascriptInterface
+    fun getProfile(): String = try {
+        dbHelper.getProfile()?.toString() ?: "{}"
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun saveProfile(jsonData: String): String = try {
+        success(mapOf("success" to dbHelper.saveProfile(jsonData)))
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 对话历史 ====================
+
+    @JavascriptInterface
+    fun addChatMessage(role: String, content: String): String = try {
+        dbHelper.addChatMessage(role, content).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun getChatHistory(): String = try {
+        dbHelper.getChatHistory().toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun clearChatHistory(): String = try {
+        success(mapOf("success" to dbHelper.clearChatHistory()))
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 应用设置 ====================
+
+    @JavascriptInterface
+    fun getSetting(key: String): String = try {
+        dbHelper.getSetting(key) ?: ""
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun setSetting(key: String, value: String): String = try {
+        success(mapOf("success" to dbHelper.setSetting(key, value)))
+    } catch (e: Exception) { error(e) }
+
     // ==================== 历史 ====================
 
     @JavascriptInterface

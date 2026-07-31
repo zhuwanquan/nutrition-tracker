@@ -14,11 +14,14 @@ class DatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "nutrition.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
 
         const val TABLE_FOODS = "foods"
         const val TABLE_MEAL_RECORDS = "meal_records"
         const val TABLE_DAILY_GOALS = "daily_goals"
+        const val TABLE_USER_PROFILE = "user_profile"
+        const val TABLE_CHAT_HISTORY = "chat_history"
+        const val TABLE_APP_SETTINGS = "app_settings"
 
         // v2 完整营养素字段
         private const val CREATE_FOODS = """
@@ -96,6 +99,37 @@ class DatabaseHelper(context: Context) :
         private const val CREATE_INDEX_FOOD_CATEGORY =
             "CREATE INDEX idx_food_category ON $TABLE_FOODS(category)"
 
+        private const val CREATE_USER_PROFILE = """
+            CREATE TABLE $TABLE_USER_PROFILE (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                age INTEGER NOT NULL DEFAULT 25,
+                gender TEXT NOT NULL DEFAULT '男',
+                height REAL NOT NULL DEFAULT 170,
+                weight REAL NOT NULL DEFAULT 65,
+                activity_level TEXT NOT NULL DEFAULT '久坐',
+                goal TEXT NOT NULL DEFAULT '维持体重',
+                allergies TEXT NOT NULL DEFAULT '',
+                taboos TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+            )
+        """
+
+        private const val CREATE_CHAT_HISTORY = """
+            CREATE TABLE $TABLE_CHAT_HISTORY (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+            )
+        """
+
+        private const val CREATE_APP_SETTINGS = """
+            CREATE TABLE $TABLE_APP_SETTINGS (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """
+
         // v2 foods 表中所有营养字段名列表（不含 id, is_custom, created_at）
         val NUTRIENT_FIELDS = arrayOf(
             "foodCode", "name", "category", "edible", "water",
@@ -112,6 +146,9 @@ class DatabaseHelper(context: Context) :
         db.execSQL(CREATE_FOODS)
         db.execSQL(CREATE_MEAL_RECORDS)
         db.execSQL(CREATE_DAILY_GOALS)
+        db.execSQL(CREATE_USER_PROFILE)
+        db.execSQL(CREATE_CHAT_HISTORY)
+        db.execSQL(CREATE_APP_SETTINGS)
         db.execSQL(CREATE_INDEX_DATE)
         db.execSQL(CREATE_INDEX_FOOD_CATEGORY)
     }
@@ -120,6 +157,9 @@ class DatabaseHelper(context: Context) :
         db.execSQL("DROP TABLE IF EXISTS $TABLE_MEAL_RECORDS")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_FOODS")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_DAILY_GOALS")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_USER_PROFILE")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_CHAT_HISTORY")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_APP_SETTINGS")
         onCreate(db)
     }
 
@@ -329,6 +369,85 @@ class DatabaseHelper(context: Context) :
             put("sodium", obj.optDouble("sodium", 2000.0))
         }
         return db.insertWithOnConflict(TABLE_DAILY_GOALS, null, cv, SQLiteDatabase.CONFLICT_REPLACE) > 0
+    }
+
+    // ==================== User Profile CRUD ====================
+
+    fun getProfile(): JSONObject? {
+        val db = readableDatabase
+        val cursor = db.rawQuery("SELECT * FROM $TABLE_USER_PROFILE LIMIT 1", null)
+        cursor.use { if (it.moveToFirst()) return rowToJson(it) }
+        return JSONObject().apply {
+            put("age", 25); put("gender", "男")
+            put("height", 170.0); put("weight", 65.0)
+            put("activity_level", "久坐"); put("goal", "维持体重")
+            put("allergies", ""); put("taboos", "")
+        }
+    }
+
+    fun saveProfile(jsonData: String): Boolean {
+        val db = writableDatabase
+        val obj = JSONObject(jsonData)
+        val cv = ContentValues().apply {
+            put("age", obj.optInt("age", 25))
+            put("gender", obj.optString("gender", "男"))
+            put("height", obj.optDouble("height", 170.0))
+            put("weight", obj.optDouble("weight", 65.0))
+            put("activity_level", obj.optString("activity_level", "久坐"))
+            put("goal", obj.optString("goal", "维持体重"))
+            put("allergies", obj.optString("allergies", ""))
+            put("taboos", obj.optString("taboos", ""))
+            put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date()))
+        }
+        // Upsert: delete first, then insert
+        db.delete(TABLE_USER_PROFILE, null, null)
+        return db.insert(TABLE_USER_PROFILE, null, cv) > 0
+    }
+
+    // ==================== Chat History CRUD ====================
+
+    fun addChatMessage(role: String, content: String): JSONObject {
+        val db = writableDatabase
+        val cv = ContentValues().apply {
+            put("role", role)
+            put("content", content)
+        }
+        val id = db.insert(TABLE_CHAT_HISTORY, null, cv)
+        return JSONObject().apply { put("id", id); put("success", id > 0) }
+    }
+
+    fun getChatHistory(): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_CHAT_HISTORY ORDER BY id ASC LIMIT 200", null
+        )
+        cursor.use { while (it.moveToNext()) result.put(rowToJson(it)) }
+        return result
+    }
+
+    fun clearChatHistory(): Boolean {
+        val db = writableDatabase
+        return db.delete(TABLE_CHAT_HISTORY, null, null) >= 0
+    }
+
+    // ==================== App Settings CRUD ====================
+
+    fun getSetting(key: String): String? {
+        val db = readableDatabase
+        val cursor = db.rawQuery(
+            "SELECT value FROM $TABLE_APP_SETTINGS WHERE key = ?", arrayOf(key)
+        )
+        cursor.use { if (it.moveToFirst()) return it.getString(0) }
+        return null
+    }
+
+    fun setSetting(key: String, value: String): Boolean {
+        val db = writableDatabase
+        val cv = ContentValues().apply {
+            put("key", key); put("value", value)
+        }
+        return db.insertWithOnConflict(TABLE_APP_SETTINGS, null, cv, SQLiteDatabase.CONFLICT_REPLACE) > 0
     }
 
     fun getRecordedDates(): JSONArray {

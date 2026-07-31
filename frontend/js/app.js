@@ -1,5 +1,5 @@
 /**
- * app.js — SPA 路由 & 初始化 v2
+ * app.js — SPA 路由 & 初始化 v3 (+AI对话 +用户画像)
  */
 let currentPage = 'dashboard';
 const pageStack = [];
@@ -28,22 +28,28 @@ function onPageEnter(page) {
                 document.querySelector('#foods-category-filter .cat-btn.active')?.dataset?.cat || 'all',
                 document.getElementById('foods-search').value
             ); break;
-        case 'goals': initGoalsPage(); break;
-        case 'history':
-            document.getElementById('history-date').value = getToday();
-            refreshHistoryPage(getToday()); break;
+        case 'profile':
+            initProfilePage();
+            initGoalsPage();
+            loadAISettings();
+            break;
+        case 'chat':
+            initChatPage();
+            initChatEvents();
+            break;
     }
 }
 
 function onBackPressed() {
-    if (document.getElementById('modal-add-meal').classList.contains('show')) {
-        document.getElementById('modal-add-meal').classList.remove('show'); return true;
-    }
-    if (document.getElementById('modal-custom-food').classList.contains('show')) {
-        document.getElementById('modal-custom-food').classList.remove('show'); return true;
-    }
-    if (document.getElementById('modal-food-detail').classList.contains('show')) {
-        document.getElementById('modal-food-detail').classList.remove('show'); return true;
+    var modals = [
+        'modal-add-meal', 'modal-custom-food', 'modal-food-detail'
+    ];
+    for (var i = 0; i < modals.length; i++) {
+        var m = document.getElementById(modals[i]);
+        if (m && m.classList.contains('show')) {
+            m.classList.remove('show');
+            return true;
+        }
     }
     if (pageStack.length > 0) { navigateToSilent(pageStack.pop()); return true; }
     return false;
@@ -51,7 +57,7 @@ function onBackPressed() {
 
 function navigateToSilent(page) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-    const target = document.getElementById('page-' + page);
+    var target = document.getElementById('page-' + page);
     if (target) target.classList.add('active');
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === page));
     currentPage = page;
@@ -60,8 +66,8 @@ function navigateToSilent(page) {
 
 async function init() {
     await initFoods();
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+    document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() { navigateTo(btn.dataset.page); });
     });
     initMealTypeSelector();
     initMealModal();
@@ -70,17 +76,17 @@ async function init() {
     initFoodDetailModal();
     initAddPageSearch();
     initFoodsPageSearch();
-    initHistoryPage();
+    initAISettings();
     refreshDashboard();
 }
 
 // ==================== 食物详情弹窗 ====================
 
 function initFoodDetailModal() {
-    document.getElementById('btn-close-detail-modal').addEventListener('click', () => {
+    document.getElementById('btn-close-detail-modal').addEventListener('click', function() {
         document.getElementById('modal-food-detail').classList.remove('show');
     });
-    document.getElementById('modal-food-detail').addEventListener('click', (e) => {
+    document.getElementById('modal-food-detail').addEventListener('click', function(e) {
         if (e.target.id === 'modal-food-detail') e.target.classList.remove('show');
     });
 }
@@ -88,25 +94,25 @@ function initFoodDetailModal() {
 // ==================== 自定义食物弹窗 ====================
 
 function initCustomFoodModal() {
-    document.getElementById('btn-add-food').addEventListener('click', () => {
-        ['cf-name','cf-calories','cf-protein','cf-fat','cf-carbs','cf-fiber','cf-category'].forEach(id => {
-            const el = document.getElementById(id);
+    document.getElementById('btn-add-food').addEventListener('click', function() {
+        ['cf-name','cf-calories','cf-protein','cf-fat','cf-carbs','cf-fiber','cf-category'].forEach(function(id) {
+            var el = document.getElementById(id);
             if (el && el.tagName === 'INPUT') el.value = '';
         });
         document.getElementById('modal-custom-food').classList.add('show');
     });
-    document.getElementById('btn-close-modal').addEventListener('click', () => {
+    document.getElementById('btn-close-modal').addEventListener('click', function() {
         document.getElementById('modal-custom-food').classList.remove('show');
     });
-    document.getElementById('modal-custom-food').addEventListener('click', (e) => {
+    document.getElementById('modal-custom-food').addEventListener('click', function(e) {
         if (e.target.id === 'modal-custom-food') e.target.classList.remove('show');
     });
 
-    document.getElementById('btn-save-custom-food').addEventListener('click', async () => {
-        const name = document.getElementById('cf-name').value.trim();
+    document.getElementById('btn-save-custom-food').addEventListener('click', async function() {
+        var name = document.getElementById('cf-name').value.trim();
         if (!name) { showToast('请输入食物名称'); return; }
 
-        const food = {
+        var food = {
             name: name,
             category: document.getElementById('cf-category').value,
             energyKCal: parseFloat(document.getElementById('cf-calories').value) || 0,
@@ -121,12 +127,12 @@ function initCustomFoodModal() {
             iron: 0, zinc: 0, selenium: 0, copper: 0, manganese: 0
         };
 
-        const result = Bridge.addCustomFood(food);
+        var result = Bridge.addCustomFood(food);
         if (result && result.success) {
             document.getElementById('modal-custom-food').classList.remove('show');
             showToast('✅ 食物已添加');
             if (currentPage === 'foods') loadFoodsPage(
-                document.querySelector('#foods-category-filter .cat-btn.active')?.dataset?.cat || 'all',
+                (document.querySelector('#foods-category-filter .cat-btn.active') || {}).dataset?.cat || 'all',
                 document.getElementById('foods-search').value
             );
         } else { showToast('❌ 添加失败'); }
@@ -136,64 +142,38 @@ function initCustomFoodModal() {
 // ==================== 搜索 ====================
 
 function initAddPageSearch() {
-    const si = document.getElementById('food-search');
-    let t;
-    si.addEventListener('input', () => {
+    var si = document.getElementById('food-search');
+    var t;
+    si.addEventListener('input', function() {
         clearTimeout(t);
-        t = setTimeout(() => {
+        t = setTimeout(function() {
             loadAddPageFoods(
-                document.querySelector('#category-filter .cat-btn.active')?.dataset?.cat || 'all',
+                (document.querySelector('#category-filter .cat-btn.active') || {}).dataset?.cat || 'all',
                 si.value
             );
         }, 300);
     });
-    renderCategoryFilters('category-filter', 'all', (cat) => {
+    renderCategoryFilters('category-filter', 'all', function(cat) {
         loadAddPageFoods(cat, si.value);
     });
     loadAddPageFoods('all', '');
 }
 
 function initFoodsPageSearch() {
-    const si = document.getElementById('foods-search');
-    let t;
-    si.addEventListener('input', () => {
+    var si = document.getElementById('foods-search');
+    var t;
+    si.addEventListener('input', function() {
         clearTimeout(t);
-        t = setTimeout(() => {
+        t = setTimeout(function() {
             loadFoodsPage(
-                document.querySelector('#foods-category-filter .cat-btn.active')?.dataset?.cat || 'all',
+                (document.querySelector('#foods-category-filter .cat-btn.active') || {}).dataset?.cat || 'all',
                 si.value
             );
         }, 300);
     });
-    renderCategoryFilters('foods-category-filter', 'all', (cat) => {
+    renderCategoryFilters('foods-category-filter', 'all', function(cat) {
         loadFoodsPage(cat, si.value);
     });
-}
-
-// ==================== 历史 ====================
-
-function initHistoryPage() {
-    document.getElementById('btn-prev-day').addEventListener('click', () => {
-        const input = document.getElementById('history-date');
-        const d = new Date(input.value);
-        d.setDate(d.getDate() - 1);
-        input.value = fmtDate(d);
-        refreshHistoryPage(input.value);
-    });
-    document.getElementById('btn-next-day').addEventListener('click', () => {
-        const input = document.getElementById('history-date');
-        const d = new Date(input.value);
-        d.setDate(d.getDate() + 1);
-        input.value = fmtDate(d);
-        refreshHistoryPage(input.value);
-    });
-    document.getElementById('history-date').addEventListener('change', (e) => {
-        refreshHistoryPage(e.target.value);
-    });
-}
-
-function fmtDate(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 document.addEventListener('DOMContentLoaded', init);

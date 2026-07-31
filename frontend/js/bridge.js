@@ -103,6 +103,41 @@ const Bridge = (() => {
             dates.sort((a, b) => b.localeCompare(a));
             return dates.slice(0, 90);
         }
+
+        // --- v3: Profile, Chat, Settings ---
+        getProfile() {
+            return ls.get('profile') || { age: 25, gender: '男', height: 170, weight: 65, activity_level: '久坐', goal: '维持体重', allergies: '', taboos: '' };
+        }
+        saveProfile(jsonData) {
+            const data = JSON.parse(jsonData);
+            ls.set('profile', data);
+            return true;
+        }
+        addChatMessage(role, content) {
+            const msgs = ls.get('chat') || [];
+            const msg = { id: ++mockId, role, content };
+            msgs.push(msg);
+            if (msgs.length > 200) msgs.shift();
+            ls.set('chat', msgs);
+            return { id: msg.id, success: true };
+        }
+        getChatHistory() {
+            return ls.get('chat') || [];
+        }
+        clearChatHistory() {
+            ls.set('chat', []);
+            return true;
+        }
+        getSetting(key) {
+            const s = ls.get('settings') || {};
+            return s[key] || '';
+        }
+        setSetting(key, value) {
+            const s = ls.get('settings') || {};
+            s[key] = value;
+            ls.set('settings', s);
+            return true;
+        }
     }
 
     const mock = new MockDB();
@@ -138,5 +173,12 @@ const Bridge = (() => {
         getDailyGoal(date)    { return call('getDailyGoal', date); },
         setDailyGoal(obj)     { return call('setDailyGoal', JSON.stringify(obj)); },
         getRecordedDates()    { return call('getRecordedDates'); },
+        getProfile()          { return call('getProfile'); },
+        saveProfile(obj)      { return call('saveProfile', JSON.stringify(obj)); },
+        addChatMessage(r, c)  { return call('addChatMessage', r, c); },
+        getChatHistory()      { return call('getChatHistory'); },
+        clearChatHistory()    { return call('clearChatHistory'); },
+        getSetting(key)       { return call('getSetting', key); },
+        setSetting(k, v)      { return call('setSetting', k, v); },
     };
 })();
