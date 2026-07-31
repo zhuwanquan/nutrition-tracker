@@ -42,7 +42,8 @@ function onPageEnter(page) {
 
 function onBackPressed() {
     var modals = [
-        'modal-add-meal', 'modal-custom-food', 'modal-food-detail'
+        'modal-add-meal', 'modal-custom-food', 'modal-food-detail',
+        'modal-import', 'modal-recipe', 'modal-portion'
     ];
     for (var i = 0; i < modals.length; i++) {
         var m = document.getElementById(modals[i]);
@@ -77,6 +78,8 @@ async function init() {
     initAddPageSearch();
     initFoodsPageSearch();
     initAISettings();
+    initImportUI();
+    initRecipeModal();
     refreshDashboard();
 }
 
@@ -158,6 +161,18 @@ function initAddPageSearch() {
     });
     loadAddPageFoods('all', '');
 }
+
+// ==================== 导入弹窗 ====================
+
+document.getElementById('btn-open-import').addEventListener('click', function() {
+    document.getElementById('modal-import').classList.add('show');
+});
+document.getElementById('btn-close-import').addEventListener('click', function() {
+    document.getElementById('modal-import').classList.remove('show');
+});
+document.getElementById('modal-import').addEventListener('click', function(e) {
+    if (e.target.id === 'modal-import') e.target.classList.remove('show');
+});
 
 function initFoodsPageSearch() {
     var si = document.getElementById('foods-search');

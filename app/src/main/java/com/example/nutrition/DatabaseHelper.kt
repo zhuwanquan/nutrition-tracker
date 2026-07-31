@@ -14,7 +14,7 @@ class DatabaseHelper(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "nutrition.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
 
         const val TABLE_FOODS = "foods"
         const val TABLE_MEAL_RECORDS = "meal_records"
@@ -22,6 +22,8 @@ class DatabaseHelper(context: Context) :
         const val TABLE_USER_PROFILE = "user_profile"
         const val TABLE_CHAT_HISTORY = "chat_history"
         const val TABLE_APP_SETTINGS = "app_settings"
+        const val TABLE_FOOD_RECIPES = "food_recipes"
+        const val TABLE_PORTION_ESTIMATES = "portion_estimates"
 
         // v2 完整营养素字段
         private const val CREATE_FOODS = """
@@ -59,8 +61,57 @@ class DatabaseHelper(context: Context) :
                 copper REAL NOT NULL DEFAULT 0,
                 manganese REAL NOT NULL DEFAULT 0,
                 is_custom INTEGER NOT NULL DEFAULT 0,
+                data_source TEXT NOT NULL DEFAULT 'CFCT',
+                is_composite INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
             )
+        """
+
+        private const val CREATE_FOOD_RECIPES = """
+            CREATE TABLE $TABLE_FOOD_RECIPES (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                composite_food_id INTEGER NOT NULL,
+                ingredient_food_id INTEGER NOT NULL,
+                ingredient_name TEXT NOT NULL,
+                amount REAL NOT NULL DEFAULT 0,
+                cooked_total_weight REAL,
+                cooking_method TEXT DEFAULT '炒',
+                FOREIGN KEY (composite_food_id) REFERENCES $TABLE_FOODS(id) ON DELETE CASCADE,
+                FOREIGN KEY (ingredient_food_id) REFERENCES $TABLE_FOODS(id) ON DELETE CASCADE
+            )
+        """
+
+        private const val CREATE_PORTION_ESTIMATES = """
+            CREATE TABLE $TABLE_PORTION_ESTIMATES (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                description TEXT NOT NULL,
+                grams REAL NOT NULL DEFAULT 0,
+                category TEXT DEFAULT '通用'
+            )
+        """
+
+        private const val PORTION_SEED_DATA = """
+            INSERT INTO $TABLE_PORTION_ESTIMATES (description, grams, category) VALUES
+            ('一碗米饭(熟)', 150, '主食'),
+            ('一小碗粥', 250, '主食'),
+            ('一个馒头(标准)', 100, '主食'),
+            ('一片全麦面包', 40, '主食'),
+            ('一盘炒青菜', 200, '蔬菜'),
+            ('一小碟凉拌菜', 80, '蔬菜'),
+            ('一汤勺食用油', 10, '油脂'),
+            ('一茶匙盐', 5, '调味'),
+            ('一茶匙白糖', 5, '调味'),
+            ('一个鸡蛋(去壳)', 50, '蛋奶'),
+            ('一杯牛奶', 250, '蛋奶'),
+            ('一根香蕉(去皮)', 100, '水果'),
+            ('一个苹果(中等)', 200, '水果'),
+            ('一把花生(带壳)', 50, '坚果'),
+            ('一份手掌大肉', 100, '肉类'),
+            ('一筷子菜', 15, '通用'),
+            ('少许/适量', 5, '通用'),
+            ('一小把', 30, '通用'),
+            ('一汤勺酱油', 15, '调味'),
+            ('一火锅漏勺', 80, '通用')
         """
 
         private const val CREATE_MEAL_RECORDS = """
@@ -149,8 +200,12 @@ class DatabaseHelper(context: Context) :
         db.execSQL(CREATE_USER_PROFILE)
         db.execSQL(CREATE_CHAT_HISTORY)
         db.execSQL(CREATE_APP_SETTINGS)
+        db.execSQL(CREATE_FOOD_RECIPES)
+        db.execSQL(CREATE_PORTION_ESTIMATES)
         db.execSQL(CREATE_INDEX_DATE)
         db.execSQL(CREATE_INDEX_FOOD_CATEGORY)
+        // 种子份量数据
+        db.execSQL(PORTION_SEED_DATA)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -160,6 +215,8 @@ class DatabaseHelper(context: Context) :
         db.execSQL("DROP TABLE IF EXISTS $TABLE_USER_PROFILE")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_CHAT_HISTORY")
         db.execSQL("DROP TABLE IF EXISTS $TABLE_APP_SETTINGS")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_FOOD_RECIPES")
+        db.execSQL("DROP TABLE IF EXISTS $TABLE_PORTION_ESTIMATES")
         onCreate(db)
     }
 
@@ -448,6 +505,133 @@ class DatabaseHelper(context: Context) :
             put("key", key); put("value", value)
         }
         return db.insertWithOnConflict(TABLE_APP_SETTINGS, null, cv, SQLiteDatabase.CONFLICT_REPLACE) > 0
+    }
+
+    // ==================== Food Recipes CRUD ====================
+
+    fun saveRecipe(jsonData: String): JSONObject {
+        val db = writableDatabase
+        val obj = JSONObject(jsonData)
+        val compositeId = obj.optLong("compositeFoodId", 0)
+
+        // 删除旧配方
+        if (compositeId > 0) {
+            db.delete(TABLE_FOOD_RECIPES, "composite_food_id = ?", arrayOf(compositeId.toString()))
+        }
+
+        // 插入新配方
+        val ingredients = obj.getJSONArray("ingredients")
+        for (i in 0 until ingredients.length()) {
+            val ing = ingredients.getJSONObject(i)
+            val cv = ContentValues().apply {
+                put("composite_food_id", compositeId)
+                put("ingredient_food_id", ing.optLong("ingredientFoodId", 0))
+                put("ingredient_name", ing.optString("ingredientName", ""))
+                put("amount", ing.optDouble("amount", 0.0))
+                put("cooked_total_weight", obj.optDouble("cookedTotalWeight", 0.0))
+                put("cooking_method", obj.optString("cookingMethod", "炒"))
+            }
+            db.insert(TABLE_FOOD_RECIPES, null, cv)
+        }
+        return JSONObject().apply { put("success", true) }
+    }
+
+    fun getRecipe(compositeFoodId: Long): JSONObject {
+        val db = readableDatabase
+        val result = JSONObject()
+        val ingredients = JSONArray()
+        val cursor = db.rawQuery(
+            "SELECT * FROM $TABLE_FOOD_RECIPES WHERE composite_food_id = ?",
+            arrayOf(compositeFoodId.toString())
+        )
+        cursor.use {
+            while (it.moveToNext()) {
+                ingredients.put(rowToJson(it))
+            }
+        }
+        result.put("ingredients", ingredients)
+        return result
+    }
+
+    // ==================== Portion Estimates ====================
+
+    fun getPortionEstimates(): JSONArray {
+        val db = readableDatabase
+        val result = JSONArray()
+        val cursor = db.rawQuery("SELECT * FROM $TABLE_PORTION_ESTIMATES ORDER BY category, id", null)
+        cursor.use { while (it.moveToNext()) result.put(rowToJson(it)) }
+        return result
+    }
+
+    // ==================== Bulk Import ====================
+
+    fun bulkImportFoods(jsonData: String, overwrite: Boolean): JSONObject {
+        val db = writableDatabase
+        val foods = JSONArray(jsonData)
+        var success = 0; var skipped = 0; var failed = 0
+
+        db.beginTransaction()
+        try {
+            for (i in 0 until foods.length()) {
+                try {
+                    val food = foods.getJSONObject(i)
+                    val name = food.optString("name", "")
+                    if (name.isEmpty()) { failed++; continue }
+
+                    // 检查重复
+                    if (!overwrite) {
+                        val check = db.rawQuery(
+                            "SELECT id FROM $TABLE_FOODS WHERE name = ? AND is_custom = 0",
+                            arrayOf(name)
+                        )
+                        val exists = check.use { it.moveToFirst() }
+                        if (exists) { skipped++; continue }
+                    } else {
+                        // 覆盖：删旧
+                        db.delete(TABLE_FOODS, "name = ? AND is_custom = 0", arrayOf(name))
+                    }
+
+                    val cv = ContentValues()
+                    cv.put("name", name)
+                    cv.put("category", food.optString("category", "其他"))
+                    cv.put("is_custom", 0)
+                    cv.put("data_source", food.optString("data_source", "CUSTOM"))
+                    for (field in NUTRIENT_FIELDS) {
+                        if (food.has(field)) cv.put(field, food.getDouble(field))
+                    }
+                    db.insert(TABLE_FOODS, null, cv)
+                    success++
+                } catch (e: Exception) { failed++ }
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+
+        return JSONObject().apply {
+            put("success", success); put("skipped", skipped); put("failed", failed)
+        }
+    }
+
+    fun exportFoodsAsCSV(): String {
+        val sb = StringBuilder()
+        // Header
+        sb.append("name,category,data_source,edible,water,energyKCal,energyKJ,protein,fat,CHO,dietaryFiber,cholesterol,ash,vitaminA,carotene,retinol,thiamin,riboflavin,niacin,vitaminC,vitaminE,calcium,phosphorus,potassium,sodium,magnesium,iron,zinc,selenium,copper,manganese\n")
+        val db = readableDatabase
+        val cursor = db.rawQuery("SELECT * FROM $TABLE_FOODS ORDER BY category, name", null)
+        cursor.use {
+            while (it.moveToNext()) {
+                val fields = listOf("name", "category", "data_source", "edible", "water",
+                    "energyKCal", "energyKJ", "protein", "fat", "CHO", "dietaryFiber",
+                    "cholesterol", "ash", "vitaminA", "carotene", "retinol", "thiamin",
+                    "riboflavin", "niacin", "vitaminC", "vitaminE", "calcium", "phosphorus",
+                    "potassium", "sodium", "magnesium", "iron", "zinc", "selenium", "copper", "manganese")
+                val values = fields.map { f ->
+                    val i = cursor.getColumnIndex(f)
+                    if (i < 0) "0" else cursor.getString(i) ?: "0"
+                }
+                sb.append(values.joinToString(",")).append("\n")
+            }
+        }
+        return sb.toString()
     }
 
     fun getRecordedDates(): JSONArray {

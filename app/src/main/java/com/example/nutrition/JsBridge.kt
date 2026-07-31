@@ -133,6 +133,37 @@ class JsBridge(private val dbHelper: DatabaseHelper) {
         dbHelper.getRecordedDates().toString()
     } catch (e: Exception) { error(e) }
 
+    // ==================== 复合菜品 ====================
+
+    @JavascriptInterface
+    fun saveRecipe(jsonData: String): String = try {
+        dbHelper.saveRecipe(jsonData).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun getRecipe(compositeFoodId: Long): String = try {
+        dbHelper.getRecipe(compositeFoodId).toString()
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 份量估算 ====================
+
+    @JavascriptInterface
+    fun getPortionEstimates(): String = try {
+        dbHelper.getPortionEstimates().toString()
+    } catch (e: Exception) { error(e) }
+
+    // ==================== 批量导入导出 ====================
+
+    @JavascriptInterface
+    fun bulkImportFoods(jsonData: String, overwrite: Boolean): String = try {
+        dbHelper.bulkImportFoods(jsonData, overwrite).toString()
+    } catch (e: Exception) { error(e) }
+
+    @JavascriptInterface
+    fun exportFoodsAsCSV(): String = try {
+        dbHelper.exportFoodsAsCSV()
+    } catch (e: Exception) { error(e) }
+
     fun close() { dbHelper.close() }
 
     private fun success(data: Any): String = try {
